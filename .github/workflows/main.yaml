@@ -1,0 +1,54 @@
+
+name: Podman Build Workflow
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  podman-build:
+    name: Build and Test Podman Image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+          podman --version
+
+      - name: Build Podman Image
+        run: |
+          podman build -t my-podman-app:latest .
+
+      - name: Display Images
+        run: podman images
+
+      - name: Run Container
+        run: |
+          podman run -d \
+            --name my-container \
+            -p 8080:80 \
+            my-podman-app:latest
+
+      - name: Test Application
+        run: |
+          curl --fail --retry 10 --retry-delay 2 \
+            --retry-connrefused http://localhost:8080
+
+      - name: Display Container Status
+        run: podman ps -a
+
+      - name: Cleanup
+        if: always()
+        run: podman rm -f my-container || true
