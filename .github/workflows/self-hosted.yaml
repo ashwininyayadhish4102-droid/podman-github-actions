@@ -1,0 +1,42 @@
+
+name: Self Hosted Runner Workflow
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build on Self Hosted Runner
+
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Display Runner Information
+        run: |
+          echo "Hello from Self Hosted Runner!"
+          echo "Runner Name: $RUNNER_NAME"
+          echo "Operating System: $RUNNER_OS"
+          hostname
+          whoami
+
+      - name: Check Git Version
+        run: git --version
+
+      - name: Check Podman Version
+        run: podman --version
+
+      - name: Build Podman Image
+        run: |
+          podman build -t myapp:latest .
+
+      - name: List Images
+        run: podman images
