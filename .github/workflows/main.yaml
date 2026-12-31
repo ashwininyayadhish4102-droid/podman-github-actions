@@ -15,8 +15,7 @@ on:
 jobs:
   podman-build:
     name: Build and Test Podman Image
-    runs-on: 
-      labels: killer
+    runs-on: self-hosted
 
     steps:
       - name: Checkout Repository
