@@ -15,7 +15,8 @@ on:
 jobs:
   podman-build:
     name: Build and Test Podman Image
-    runs-on: ubuntu-latest
+    runs-on: 
+      labels: killer
 
     steps:
       - name: Checkout Repository
