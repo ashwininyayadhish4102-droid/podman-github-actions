@@ -1,5 +1,6 @@
 
-name: Podman Build Workflow
+
+name: Podman CI-CD Workflow
 
 on:
   push:
@@ -14,41 +15,95 @@ on:
 
 jobs:
   podman-build:
-    name: Build and Test Podman Image
+    name: Build, Push and Deploy
     runs-on: self-hosted
 
     steps:
+      # 1. Checkout source code
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      # 2. Install Podman
       - name: Install Podman
         run: |
           sudo apt-get update
           sudo apt-get install -y podman
           podman --version
 
+      # 3. Build image
       - name: Build Podman Image
         run: |
-          podman build -t my-podman-app:latest .
+          podman build -t qad:latest .
 
+      # 4. Display images
       - name: Display Images
         run: podman images
 
-      - name: Run Container
+      # 5. Test container locally
+      - name: Run Test Container
         run: |
           podman run -d \
-            --name my-container \
+            --name qad-test \
             -p 8080:80 \
-            my-podman-app:latest
+            qad:latest
 
       - name: Test Application
         run: |
           curl --fail --retry 10 --retry-delay 2 \
             --retry-connrefused http://localhost:8080
 
-      - name: Display Container Status
-        run: podman ps -a
-
-      - name: Cleanup
+      # 6. Stop test container
+      - name: Remove Test Container
         if: always()
-        run: podman rm -f my-container || true
+        run: podman rm -f qad-test || true
+
+      # 7. Login to Docker Hub
+      - name: Login to Docker Hub
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          echo "${{ secrets.DOCKERHUB_TOKEN }}" | \
+          podman login docker.io \
+          -u "${{ secrets.DOCKERHUB_USERNAME }}" \
+          --password-stdin
+
+      # 8. Tag image
+      - name: Tag Podman Image
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          podman tag qad:latest \
+          docker.io/${{ secrets.DOCKERHUB_USERNAME }}/qad:latest
+
+      # 9. Push image
+      - name: Push Image to Docker Hub
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          podman push \
+          docker.io/${{ secrets.DOCKERHUB_USERNAME }}/qad:latest
+
+      # 10. CD - Pull and Deploy
+      - name: Pull and Deploy Container
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          podman pull \
+          docker.io/${{ secrets.DOCKERHUB_USERNAME }}/qad:latest
+
+          podman rm -f qad-container || true
+
+          podman run -d \
+            --name qad-container \
+            -p 8081:80 \
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/qad:latest
+
+      # 11. Verify deployment
+      - name: Verify Deployment
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          podman ps
+          curl --fail --retry 10 --retry-delay 2 \
+            --retry-connrefused http://localhost:8081
+
+      # 12. Logout
+      - name: Logout Docker Hub
+        if: always()
+        run: podman logout docker.io || true
+
